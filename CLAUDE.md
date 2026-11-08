@@ -6,7 +6,7 @@
      No empty sections, no speculative parts: a section appears when its pain is felt. -->
 
 Browser game on Three.js + Vite + TypeScript, with a Node + `ws` relay server. It is one of the games
-opened from the `game-hub` lobby (`C:\Projects\playground\game-hub`) — reached by URL only, never imported.
+opened from the `game-hub` lobby (`C:\Projects\game-hub`) — reached by URL only, never imported.
 
 ## Session start
 
@@ -22,6 +22,10 @@ npm run dev                       # dev server + /ws relay in one process (http:
 npm run build && npm start        # production: dist/ + /ws on one port (PORT, default 8787)
 bash scripts/shot.sh "/?demo"     # look at it: headless screenshot → build/shot/whiteboard.png
 ```
+
+Pushing `main` deploys to https://nolja-board.duckdns.org when it touches what the server runs or builds
+(`.github/workflows/deploy.yml`, `docs/deploy.md`). A deploy restarts the server and wipes every room's
+doodle history — say so when pushing.
 
 ## Structure rules (invariants — never write code that violates them)
 
