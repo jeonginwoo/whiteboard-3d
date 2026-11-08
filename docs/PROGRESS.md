@@ -2,12 +2,13 @@
 
 > **모든 세션은 이 파일을 읽는 것으로 시작하고, 이 파일을 갱신하는 것으로 끝난다.**
 
-## 현재 상태 (2026-10-14)
+## 현재 상태 (2026-11-08)
 
 - **목적:** game-hub 로비에서 들어가는 멀티플레이 3D 화이트보드. 가운데 큰 흰 사각기둥과 주변 물체·바닥·벽·다른 참가자 몸에 낙서한다. 손이 닿는 거리(3 m)까지만 그려지므로 높은 곳은 발판을 밟고 올라가야 한다
 - **진행:** 요구 1~5 를 모두 담은 첫 판. 1인칭(포인터 락) 이동·점프·AABB 충돌, 기둥 둘레 나선 발판 13칸(꼭대기까지), 상자·탁자·드럼통·공, 면마다 캔버스 텍스처 낙서(펜 8색·지우개·굵기 4단), 아바타(몸통·머리) 낙서, V 3인칭, `ws` 중계 서버(방·낙서 기록·늦게 온 사람에게 기록 재생), game-hub 입장 계약 v3 반영(`?hub_return` · `?hub_name` · `?hub_room`) + 게임 단독 실행용 자체 쿼리 `?name` `?room`
 - **검증 기준선:** `bash scripts/verify.sh` 6단계 PASS (docs · reviewer model · script line endings · typecheck · unit tests 32개 · build). 번들 500 kB 경고(three 전체 한 청크)는 실패 아님
 - **다음 작업:** 사용자가 실제 브라우저 두 개로 플레이해 보고 조작감·사거리·발판 간격 피드백 → 조정. 그 뒤 후보 일감에서 고른다
+- **배포:** https://nolja-board.duckdns.org — game-hub 와 같은 Oracle 무료 VM 의 `whiteboard-3d.service`(8081), `main` push 가 곧 배포(코드 경로만, `docs/deploy.md`). 재시작마다 모든 방의 낙서 초기화. game-hub 로비 1번 문이 배포 빌드에서 이 주소로 보낸다
 - **차단 요소:** 없음
 
 ## 결정 기록 (Decision Log)
@@ -29,6 +30,7 @@
 | 2026-10-13 | 시각 확인 = game-hub `scripts/shot.sh` 를 포트·파일명만 바꿔 가져오고, 개발 전용 `?demo`(오버레이 숨김 + 고정 시점 + 견본 낙서)를 둔다 | 헤드리스 Chrome 은 키·포인터 락을 못 보내 낙서 렌더링을 눈으로 볼 방법이 없었다. `import.meta.env.DEV` 동적 import 라 배포 번들에 없음(빌드 산출물 grep 으로 확인) |
 | 2026-10-14 | **game-hub 입장 계약 v3 반영** — `hub_name` 은 이름 칸 미리 채우기, `hub_room` 은 화이트보드 방 이름으로 쓴다(둘 다 계약 MAY). 우선순위 `hub_*` → 자체 `name`·`room` → 기본값(저장된 이름 / `main`). `hub_room` 이 형식(영숫자·-·_ 1~32자)에 안 맞으면 버리고 다음 후보로. 자체 `name`·`room` 은 단독 실행용으로 남긴다. 서버는 원래대로 `cleanName`·`roomName` 으로 다시 거른다 | game-hub `docs/game-entry-contract.md` v3 (game-hub 커밋 1fb29d1). 같은 로비 방에서 온 사람끼리 같은 화이트보드에 모이는 것이 v3 의 목적. 로비 방 코드 문자(`23456789a-z` 일부 6자)는 기존 방 이름 규칙 안에 들어가 서버 변경이 필요 없다. 이름은 `input.value`·캔버스 글자로만 그려져 HTML 로 해석되지 않는다 |
 | 2026-10-14 | `/next` · `/wrap-up` 은 사용자에게 **한국어로** 답한다 (지시문 자체는 영어 유지) | 사용자 요청. 지시 파일 영어 원칙(결정 2026-10-13)은 지시문 언어에 대한 것이고, 답변 언어는 별개 |
+| 2026-11-08 | **배포 = game-hub 와 같은 Oracle 무료 VM 에 서비스 하나** (`whiteboard-3d.service`, 8081, Caddy 뒤 `nolja-board.duckdns.org`). **`main` push 가 곧 배포** — GitHub Actions `deploy` 가 이 저장소 전용 배포 키(VM 에서 `restrict,command=` 로 `scripts/deploy-vm.sh` 만)로 붙어 ff-only 당기기 → `npm ci` → build → restart → :8081 응답 확인. `client/`·`server/`·`shared/`·`index.html`·`vite.config.ts`·`tsconfig.json`·`package*.json`·배포 스크립트가 바뀐 push 만 | 사용자 결정(game-hub 결정 기록 2026-11-08 — 무료·상시 켜 둠, 게임마다 서브도메인). 이 게임도 `dist/` + `/ws` 한 포트·`PORT` 환경 변수라 코드 변경 없이 올라간다. 재시작하면 낙서 기록이 사라지므로 문서 커밋으로 재시작하지 않게 경로를 거른다. 배포 키를 game-hub 와 나누면 키 하나에 스크립트 하나로 묶을 수 없다 |
 
 ## 작업 큐 (ralph 루프용)
 
@@ -39,7 +41,8 @@
 
 ## 후보 일감 (사용자 승인 후 작업 큐로 이동)
 
-- **game-hub 쪽:** 로비 등록 표가 생기면 이 게임 등록 — `id` `whiteboard-3d` · `title` 3D 화이트보드 · `url` 개발 중 `http://localhost:5174/`(배포 URL 은 game-hub 열린 질문 5 호스팅 결정 뒤). game-hub 저장소에서 할 일
+- 깨진 퍼센트 인코딩 주소(`/%E0`) 요청 하나로 서버가 죽는다 — `server/main.ts` 의 `decodeURIComponent` 가 try 밖이고 `createReadStream(...).pipe` 에 오류 처리가 없다. systemd 가 다시 살리지만 모든 방의 낙서가 날아간다. 공개 배포 중이라 우선 (game-hub `server/src/main.ts` 처럼 try/catch + `pipeline`). `startsWith(ROOT)` 도 `ROOT + sep` 이어야 `dist` 로 시작하는 옆 폴더를 막는다 (2026-11-08)
+- 배포를 원자적으로 — `deploy-vm.sh` 는 체크아웃·`node_modules`·`dist` 를 그 자리에서 바꾼다(game-hub 와 같은 상태, 알고 받아들임) (2026-11-08)
 - 낙서 기록 영속화 — 지금은 서버 메모리뿐이라 서버를 재시작하면 사라진다. 방 기록이 상한(10만 토막)을 넘으면 오래된 것부터 버리고, 그 때문에 늦게 온 사람과 먼저 있던 사람의 그림이 달라질 수 있다 → 면별 이미지 스냅샷으로 압축하는 방식 검토
 - 접속 시 기록 전체를 JSON 한 번에 보낸다 (최대 수 MB) — 기록이 커지면 나눠 보내기
 - 서버 재접속 — 지금은 끊기면 "새로고침" 안내만
@@ -61,6 +64,11 @@
 - 미해결: <다음 세션으로 넘기는 것 · 확인하지 못한 것>
 - 다음 작업: <구체적으로>
 ```
+
+### 2026-11-08 — 배포 + push 자동 배포
+- 완료: 사용자가 game-hub VM 에 손으로 올림(clone·build·`whiteboard-3d.service` 8081·Caddy·DuckDNS `nolja-board`) — 바깥에서 https 200. `.github/workflows/deploy.yml`·`scripts/deploy-vm.sh`(game-hub 것을 서비스·포트·경로만 바꿈)·`docs/deploy.md`. CLAUDE.md 에 「main push = 배포」와 game-hub 경로 고침(`C:\Projects\game-hub` — 옛 `playground\` 경로). game-hub 쪽 등록(`games.ts` 배포 주소)은 game-hub 커밋 050e01d. verify 6단계 PASS
+- 미해결: 자동 배포 첫 실행은 이 커밋을 push 한 뒤(배포 키·`authorized_keys`·Secrets 세팅 후 Run workflow). 로비 문 → 화이트보드 → 「로비로」 왕복·두 브라우저 낙서는 배포 주소에서 확인 전. reviewer 는 안 돌림(game-hub 에서 리뷰받은 스크립트·워크플로와 같은 모양)
+- 다음 작업: 서버가 죽는 주소 고치기(후보 일감 맨 위) → 사용자 플레이 피드백
 
 ### 2026-10-14 — game-hub 입장 계약 v3 반영
 - 완료: `client/lobby-link.ts` 가 `hub_name`·`hub_room` 을 읽는다(자체 `name`·`room` 보다 먼저). 테스트 3개 추가 → 32개. CLAUDE.md 불변식 4 를 v3 로. `bash scripts/verify.sh` PASS. 계약 자가 점검: ①②③⑥⑦ 은 v1 때와 같음(복귀 경로 코드 변경 없음), ④ `hub_name=<b>철수</b>` 가 이름 칸에 글자 그대로 보이는 것을 `shot.sh` 로 확인 + 단위 테스트, ⑤ `hub_room` 선택·이상한 값 거르기는 단위 테스트(서버 `roomName` 은 기존 그대로)
