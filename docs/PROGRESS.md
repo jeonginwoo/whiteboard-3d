@@ -31,6 +31,7 @@
 | 2026-10-14 | **game-hub 입장 계약 v3 반영** — `hub_name` 은 이름 칸 미리 채우기, `hub_room` 은 화이트보드 방 이름으로 쓴다(둘 다 계약 MAY). 우선순위 `hub_*` → 자체 `name`·`room` → 기본값(저장된 이름 / `main`). `hub_room` 이 형식(영숫자·-·_ 1~32자)에 안 맞으면 버리고 다음 후보로. 자체 `name`·`room` 은 단독 실행용으로 남긴다. 서버는 원래대로 `cleanName`·`roomName` 으로 다시 거른다 | game-hub `docs/game-entry-contract.md` v3 (game-hub 커밋 1fb29d1). 같은 로비 방에서 온 사람끼리 같은 화이트보드에 모이는 것이 v3 의 목적. 로비 방 코드 문자(`23456789a-z` 일부 6자)는 기존 방 이름 규칙 안에 들어가 서버 변경이 필요 없다. 이름은 `input.value`·캔버스 글자로만 그려져 HTML 로 해석되지 않는다 |
 | 2026-10-14 | `/next` · `/wrap-up` 은 사용자에게 **한국어로** 답한다 (지시문 자체는 영어 유지) | 사용자 요청. 지시 파일 영어 원칙(결정 2026-10-13)은 지시문 언어에 대한 것이고, 답변 언어는 별개 |
 | 2026-11-08 | **배포 = game-hub 와 같은 Oracle 무료 VM 에 서비스 하나** (`whiteboard-3d.service`, 8081, Caddy 뒤 `nolja-board.duckdns.org`). **`main` push 가 곧 배포** — GitHub Actions `deploy` 가 이 저장소 전용 배포 키(VM 에서 `restrict,command=` 로 `scripts/deploy-vm.sh` 만)로 붙어 ff-only 당기기 → `npm ci` → build → restart → :8081 응답 확인. `client/`·`server/`·`shared/`·`index.html`·`vite.config.ts`·`tsconfig.json`·`package*.json`·배포 스크립트가 바뀐 push 만 | 사용자 결정(game-hub 결정 기록 2026-11-08 — 무료·상시 켜 둠, 게임마다 서브도메인). 이 게임도 `dist/` + `/ws` 한 포트·`PORT` 환경 변수라 코드 변경 없이 올라간다. 재시작하면 낙서 기록이 사라지므로 문서 커밋으로 재시작하지 않게 경로를 거른다. 배포 키를 game-hub 와 나누면 키 하나에 스크립트 하나로 묶을 수 없다 |
+| 2026-11-24 | **부하 측정용 서버 지표 `GET /__stats` (load-lab `docs/stats-contract.md` v1).** `server/stats.ts`(game-hub `server/src/load-stats.ts` 와 같은 코드 — 고칠 때 둘 다) + `server/main.ts`. `STATS=1`(로컬) 또는 `STATS_TOKEN`(`?token=` 일치 — 공개 배포에서 켤 유일한 방법)일 때만, 꺼져 있으면 동작 그대로. 본문 `conns`·`rooms`(사람 있는 방)·`cpu`·`memMb`·`loopP99Ms`, CORS 헤더 없음. 개발 서버(Vite)에는 붙이지 않음 | 사용자 요청 2026-11-24 — 스터디 「서버 트래픽 성능 테스트」, 봇은 별도 저장소 `C:\Projects\playground\load-lab`. 봇은 지연·메시지 수만 알아 서버 CPU 80% 에 닿는 인원을 재려면 서버 안의 숫자가 필요하다 |
 
 ## 작업 큐 (ralph 루프용)
 
@@ -64,6 +65,11 @@
 - 미해결: <다음 세션으로 넘기는 것 · 확인하지 못한 것>
 - 다음 작업: <구체적으로>
 ```
+
+### 2026-11-24 — 부하 측정용 서버 지표 (`chore/load-stats`)
+- 완료: `server/stats.ts` + `main.ts` 연결 + `test/stats.test.ts`(켜기·토큰 2개). 로컬 18787 에 `STATS_TOKEN` 으로 띄워 토큰 없으면 403, 맞으면 JSON 확인. load-lab 봇 20명 붙여 지연·서버 CPU 가 나옴(봇이 보낸 시각을 yaw 에 실어 움직임마다 지연을 잰다 — 봇 아바타는 돈다). verify PASS
+- 미해결: 배포 VM 의 서비스에 `STATS_TOKEN` 을 넣어 본 적 없음(필요할 때). `server/main.ts` 의 `decodeURIComponent` 가 try 밖인 문제(game-hub 후보 일감에 적힘)는 그대로
+- 다음 작업: 그대로
 
 ### 2026-11-08 — 배포 + push 자동 배포
 - 완료: 사용자가 game-hub VM 에 손으로 올림(clone·build·`whiteboard-3d.service` 8081·Caddy·DuckDNS `nolja-board`) — 바깥에서 https 200. `.github/workflows/deploy.yml`·`scripts/deploy-vm.sh`(game-hub 것을 서비스·포트·경로만 바꿈)·`docs/deploy.md`. CLAUDE.md 에 「main push = 배포」와 game-hub 경로 고침(`C:\Projects\game-hub` — 옛 `playground\` 경로). game-hub 쪽 등록(`games.ts` 배포 주소)은 game-hub 커밋 050e01d. verify 6단계 PASS
