@@ -29,6 +29,7 @@
 | 2026-10-13 | 시각 확인 = game-hub `scripts/shot.sh` 를 포트·파일명만 바꿔 가져오고, 개발 전용 `?demo`(오버레이 숨김 + 고정 시점 + 견본 낙서)를 둔다 | 헤드리스 Chrome 은 키·포인터 락을 못 보내 낙서 렌더링을 눈으로 볼 방법이 없었다. `import.meta.env.DEV` 동적 import 라 배포 번들에 없음(빌드 산출물 grep 으로 확인) |
 | 2026-10-14 | **game-hub 입장 계약 v3 반영** — `hub_name` 은 이름 칸 미리 채우기, `hub_room` 은 화이트보드 방 이름으로 쓴다(둘 다 계약 MAY). 우선순위 `hub_*` → 자체 `name`·`room` → 기본값(저장된 이름 / `main`). `hub_room` 이 형식(영숫자·-·_ 1~32자)에 안 맞으면 버리고 다음 후보로. 자체 `name`·`room` 은 단독 실행용으로 남긴다. 서버는 원래대로 `cleanName`·`roomName` 으로 다시 거른다 | game-hub `docs/game-entry-contract.md` v3 (game-hub 커밋 1fb29d1). 같은 로비 방에서 온 사람끼리 같은 화이트보드에 모이는 것이 v3 의 목적. 로비 방 코드 문자(`23456789a-z` 일부 6자)는 기존 방 이름 규칙 안에 들어가 서버 변경이 필요 없다. 이름은 `input.value`·캔버스 글자로만 그려져 HTML 로 해석되지 않는다 |
 | 2026-10-14 | `/next` · `/wrap-up` 은 사용자에게 **한국어로** 답한다 (지시문 자체는 영어 유지) | 사용자 요청. 지시 파일 영어 원칙(결정 2026-10-13)은 지시문 언어에 대한 것이고, 답변 언어는 별개 |
+| 2026-11-24 | **부하 측정용 서버 지표 `GET /__stats` (load-lab `docs/stats-contract.md` v1).** `server/stats.ts`(game-hub `server/src/load-stats.ts` 와 같은 코드 — 고칠 때 둘 다) + `server/main.ts`. `STATS=1`(로컬) 또는 `STATS_TOKEN`(`?token=` 일치 — 공개 배포에서 켤 유일한 방법)일 때만, 꺼져 있으면 동작 그대로. 본문 `conns`·`rooms`(사람 있는 방)·`cpu`·`memMb`·`loopP99Ms`, CORS 헤더 없음. 개발 서버(Vite)에는 붙이지 않음 | 사용자 요청 2026-11-24 — 스터디 「서버 트래픽 성능 테스트」, 봇은 별도 저장소 `C:\Projects\playground\load-lab`. 봇은 지연·메시지 수만 알아 서버 CPU 80% 에 닿는 인원을 재려면 서버 안의 숫자가 필요하다 |
 
 ## 작업 큐 (ralph 루프용)
 
@@ -61,6 +62,11 @@
 - 미해결: <다음 세션으로 넘기는 것 · 확인하지 못한 것>
 - 다음 작업: <구체적으로>
 ```
+
+### 2026-11-24 — 부하 측정용 서버 지표 (`chore/load-stats`)
+- 완료: `server/stats.ts` + `main.ts` 연결 + `test/stats.test.ts`(켜기·토큰 2개). 로컬 18787 에 `STATS_TOKEN` 으로 띄워 토큰 없으면 403, 맞으면 JSON 확인. load-lab 봇 20명 붙여 지연·서버 CPU 가 나옴(봇이 보낸 시각을 yaw 에 실어 움직임마다 지연을 잰다 — 봇 아바타는 돈다). verify PASS
+- 미해결: 배포 VM 의 서비스에 `STATS_TOKEN` 을 넣어 본 적 없음(필요할 때). `server/main.ts` 의 `decodeURIComponent` 가 try 밖인 문제(game-hub 후보 일감에 적힘)는 그대로
+- 다음 작업: 그대로
 
 ### 2026-10-14 — game-hub 입장 계약 v3 반영
 - 완료: `client/lobby-link.ts` 가 `hub_name`·`hub_room` 을 읽는다(자체 `name`·`room` 보다 먼저). 테스트 3개 추가 → 32개. CLAUDE.md 불변식 4 를 v3 로. `bash scripts/verify.sh` PASS. 계약 자가 점검: ①②③⑥⑦ 은 v1 때와 같음(복귀 경로 코드 변경 없음), ④ `hub_name=<b>철수</b>` 가 이름 칸에 글자 그대로 보이는 것을 `shot.sh` 로 확인 + 단위 테스트, ⑤ `hub_room` 선택·이상한 값 거르기는 단위 테스트(서버 `roomName` 은 기존 그대로)

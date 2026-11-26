@@ -3,6 +3,8 @@
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
+import type { Room } from './room.ts';
+import { answerStats, startStats, statsGate, STATS_PATH, type ServerStats } from './stats.ts';
 import { attachWhiteboard } from './ws.ts';
 
 const PORT = Number(process.env.PORT ?? 8787);
@@ -17,7 +19,16 @@ const MIME: Record<string, string> = {
   '.ico': 'image/x-icon',
 };
 
+// 부하 측정 때만(STATS=1 또는 STATS_TOKEN) — 아래 attachWhiteboard 뒤에 켠다. 꺼져 있으면 STATS_PATH 도 보통 주소(404)
+const gate = statsGate(process.env);
+let stats: (() => ServerStats | null) | null = null;
+
 const server = createServer((req, res) => {
+  const reqUrl = new URL(req.url ?? '/', 'http://x');
+  if (gate && stats && reqUrl.pathname === STATS_PATH) {
+    answerStats(res, gate, reqUrl.searchParams.get('token'), stats());
+    return;
+  }
   const path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);
   let file = normalize(join(ROOT, path === '/' ? 'index.html' : path));
   if (!file.startsWith(ROOT)) {
@@ -35,5 +46,8 @@ const server = createServer((req, res) => {
   createReadStream(file).pipe(res);
 });
 
-attachWhiteboard(server);
+const rooms = new Map<string, Room>();
+const wss = attachWhiteboard(server, rooms);
+// 방은 비어도 지워지지 않으므로 사람이 있는 방만 센다
+if (gate) stats = startStats(() => ({ conns: wss.clients.size, rooms: [...rooms.values()].filter((r) => r.size > 0).length }));
 server.listen(PORT, () => console.log(`whiteboard-3d → http://localhost:${PORT}`));
