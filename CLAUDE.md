@@ -35,10 +35,15 @@ doodle history — say so when pushing.
    join-time history all go through `SurfaceRegistry.apply`. Never draw on a surface canvas any other way,
    or late joiners will see a different picture.
 3. The server is a relay: it validates with `parseClientMsg`, keeps the roster and the doodle history,
-   and never simulates movement (client-authoritative, as in game-hub).
-4. The lobby contract is game-hub `docs/game-entry-contract.md` (v3) and lives here in `client/lobby-link.ts` only:
+   and never simulates movement (client-authoritative, as in game-hub). Its one other job is login:
+   `server/hub-auth.ts` verifies the lobby's `hub_token` and maps a ticket to an account id.
+4. The lobby contract is game-hub `docs/game-entry-contract.md` (v4) and lives here in `client/lobby-link.ts` only:
    leave by navigating to `hub_return` exactly as given (opaque — never parse, rebuild, or append to it).
    `hub_name` / `hub_room` are untrusted hints (display name, room name) — the server re-validates both.
+   `hub_token` (login token) proves nothing in the browser: strip it from the address bar first, send it
+   only to this game's `POST /auth/hub`, never store or log the token (the ticket the server returns is this
+   game's own and may sit in `sessionStorage`). Only `server/hub-auth.ts` decides who
+   someone is (the token's `sub`); a missing or bad token means guest, never an error screen.
    Never use the `hub_` prefix for this game's own params, and never import game-hub code.
 
 ## Way of working
