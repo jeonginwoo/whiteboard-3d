@@ -3,6 +3,7 @@
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
+import { answerHubLogin, hubAuthFromEnv, LOGIN_PATH } from './hub-auth.ts';
 import type { Room } from './room.ts';
 import { answerStats, startStats, statsGate, STATS_PATH, type ServerStats } from './stats.ts';
 import { attachWhiteboard } from './ws.ts';
@@ -23,8 +24,15 @@ const MIME: Record<string, string> = {
 const gate = statsGate(process.env);
 let stats: (() => ServerStats | null) | null = null;
 
+// game-hub 로그인 연동 — HUB_ORIGIN 이 없으면 꺼져 모두 손님 (docs/deploy.md)
+const auth = hubAuthFromEnv(process.env);
+
 const server = createServer((req, res) => {
   const reqUrl = new URL(req.url ?? '/', 'http://x');
+  if (reqUrl.pathname === LOGIN_PATH) {
+    answerHubLogin(auth, req, res);
+    return;
+  }
   if (gate && stats && reqUrl.pathname === STATS_PATH) {
     answerStats(res, gate, reqUrl.searchParams.get('token'), stats());
     return;
@@ -47,7 +55,7 @@ const server = createServer((req, res) => {
 });
 
 const rooms = new Map<string, Room>();
-const wss = attachWhiteboard(server, rooms);
+const wss = attachWhiteboard(server, rooms, auth);
 // 방은 비어도 지워지지 않으므로 사람이 있는 방만 센다
 if (gate) stats = startStats(() => ({ conns: wss.clients.size, rooms: [...rooms.values()].filter((r) => r.size > 0).length }));
-server.listen(PORT, () => console.log(`whiteboard-3d → http://localhost:${PORT}`));
+server.listen(PORT, () => console.log(`whiteboard-3d → http://localhost:${PORT} · 로비 로그인 ${auth ? '켜짐' : '꺼짐(HUB_ORIGIN 없음)'}`));

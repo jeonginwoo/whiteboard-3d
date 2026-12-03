@@ -16,6 +16,10 @@ function peer() {
 describe('parseClientMsg', () => {
   it('정상 메시지를 받는다', () => {
     expect(parseClientMsg('{"t":"hello","name":"  철수  "}')).toEqual({ t: 'hello', name: '철수' });
+    expect(parseClientMsg('{"t":"hello","name":"A","ticket":"abc"}')).toEqual({ t: 'hello', name: 'A', ticket: 'abc' });
+    // 이상한 입장권은 입장권만 버린다 — 손님으로 들어온다
+    expect(parseClientMsg('{"t":"hello","name":"A","ticket":5}')).toEqual({ t: 'hello', name: 'A' });
+    expect(parseClientMsg(JSON.stringify({ t: 'hello', name: 'A', ticket: 'x'.repeat(129) }))).toEqual({ t: 'hello', name: 'A' });
     expect(parseClientMsg(JSON.stringify({ t: 'paint', segs: [seg('pillar:4')] }))).toEqual({
       t: 'paint',
       segs: [seg('pillar:4')],
@@ -79,6 +83,19 @@ describe('Room', () => {
     const id = room.join(peer(), 'A');
     for (let i = 0; i < 101; i++) room.handle(id, { t: 'paint', segs: [seg('pillar:0')] });
     expect(room.historyLength).toBe(90);
+  });
+
+  it('확인된 계정은 서버만 안다 — 본인에게 member 만 알리고 명단에는 싣지 않는다', () => {
+    const room = new Room();
+    const a = peer();
+    const b = peer();
+    const ida = room.join(a, 'A', 'u_abc');
+    const idb = room.join(b, 'B');
+    expect(a.got[0]).toMatchObject({ t: 'welcome', member: true });
+    expect(b.got[0]).toMatchObject({ t: 'welcome', member: false });
+    expect(room.accountOf(ida)).toBe('u_abc');
+    expect(room.accountOf(idb)).toBeNull();
+    expect(JSON.stringify([...a.got, ...b.got])).not.toContain('u_abc');
   });
 
   it('방 이름은 영숫자·-·_ 만', () => {

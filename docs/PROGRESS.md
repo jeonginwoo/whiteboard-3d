@@ -2,12 +2,13 @@
 
 > **모든 세션은 이 파일을 읽는 것으로 시작하고, 이 파일을 갱신하는 것으로 끝난다.**
 
-## 현재 상태 (2026-11-08)
+## 현재 상태 (2026-12-03)
 
 - **목적:** game-hub 로비에서 들어가는 멀티플레이 3D 화이트보드. 가운데 큰 흰 사각기둥과 주변 물체·바닥·벽·다른 참가자 몸에 낙서한다. 손이 닿는 거리(3 m)까지만 그려지므로 높은 곳은 발판을 밟고 올라가야 한다
-- **진행:** 요구 1~5 를 모두 담은 첫 판. 1인칭(포인터 락) 이동·점프·AABB 충돌, 기둥 둘레 나선 발판 13칸(꼭대기까지), 상자·탁자·드럼통·공, 면마다 캔버스 텍스처 낙서(펜 8색·지우개·굵기 4단), 아바타(몸통·머리) 낙서, V 3인칭, `ws` 중계 서버(방·낙서 기록·늦게 온 사람에게 기록 재생), game-hub 입장 계약 v3 반영(`?hub_return` · `?hub_name` · `?hub_room`) + 게임 단독 실행용 자체 쿼리 `?name` `?room`
-- **검증 기준선:** `bash scripts/verify.sh` 6단계 PASS (docs · reviewer model · script line endings · typecheck · unit tests 32개 · build). 번들 500 kB 경고(three 전체 한 청크)는 실패 아님
-- **다음 작업:** 사용자가 실제 브라우저 두 개로 플레이해 보고 조작감·사거리·발판 간격 피드백 → 조정. 그 뒤 후보 일감에서 고른다
+- **진행:** 요구 1~5 를 모두 담은 첫 판. 1인칭(포인터 락) 이동·점프·AABB 충돌, 기둥 둘레 나선 발판 13칸(꼭대기까지), 상자·탁자·드럼통·공, 면마다 캔버스 텍스처 낙서(펜 8색·지우개·굵기 4단), 아바타(몸통·머리) 낙서, V 3인칭, `ws` 중계 서버(방·낙서 기록·늦게 온 사람에게 기록 재생), game-hub 입장 계약 v4 반영(`?hub_return` · `?hub_name` · `?hub_room` · `?hub_token` — 로그인 토큰을 서버가 검증해 계정 ID 를 안다, 그것으로 하는 개인화 기능은 아직 없음) + 게임 단독 실행용 자체 쿼리 `?name` `?room`
+- **검증 기준선:** `bash scripts/verify.sh` 6단계 PASS (docs · reviewer model · script line endings · typecheck · unit tests · build). 번들 500 kB 경고(three 전체 한 청크)는 실패 아님
+- **다음 작업:** 사용자가 로컬 로비(5173)에 로그인해 문으로 들어오는 왕복 확인(「로그인됨」 · 주소창에서 `hub_token` 사라짐 · 새로고침 뒤 유지) → VM 에 `HUB_ORIGIN` → 계정으로 할 개인화 기능 정하기. 그와 별개로 서버가 죽는 주소 고치기(후보 일감 맨 위), 브라우저 두 개 플레이 피드백(조작감·사거리·발판 간격)
+- **로그인 연동:** 코드만 — 배포 VM 서비스에 `HUB_ORIGIN` 을 아직 안 넣어 **배포는 꺼진 채(모두 손님)**. 켜는 법 `docs/deploy.md` 「로비 로그인 켜기」. game-hub 로비 배포도 로그인이 아직 꺼져 있다
 - **배포:** https://nolja-board.duckdns.org — game-hub 와 같은 Oracle 무료 VM 의 `whiteboard-3d.service`(8081), `main` push 가 곧 배포(코드 경로만, `docs/deploy.md`). 재시작마다 모든 방의 낙서 초기화. game-hub 로비 1번 문이 배포 빌드에서 이 주소로 보낸다
 - **차단 요소:** 없음
 
@@ -32,6 +33,7 @@
 | 2026-10-14 | `/next` · `/wrap-up` 은 사용자에게 **한국어로** 답한다 (지시문 자체는 영어 유지) | 사용자 요청. 지시 파일 영어 원칙(결정 2026-10-13)은 지시문 언어에 대한 것이고, 답변 언어는 별개 |
 | 2026-11-08 | **배포 = game-hub 와 같은 Oracle 무료 VM 에 서비스 하나** (`whiteboard-3d.service`, 8081, Caddy 뒤 `nolja-board.duckdns.org`). **`main` push 가 곧 배포** — GitHub Actions `deploy` 가 이 저장소 전용 배포 키(VM 에서 `restrict,command=` 로 `scripts/deploy-vm.sh` 만)로 붙어 ff-only 당기기 → `npm ci` → build → restart → :8081 응답 확인. `client/`·`server/`·`shared/`·`index.html`·`vite.config.ts`·`tsconfig.json`·`package*.json`·배포 스크립트가 바뀐 push 만 | 사용자 결정(game-hub 결정 기록 2026-11-08 — 무료·상시 켜 둠, 게임마다 서브도메인). 이 게임도 `dist/` + `/ws` 한 포트·`PORT` 환경 변수라 코드 변경 없이 올라간다. 재시작하면 낙서 기록이 사라지므로 문서 커밋으로 재시작하지 않게 경로를 거른다. 배포 키를 game-hub 와 나누면 키 하나에 스크립트 하나로 묶을 수 없다 |
 | 2026-11-24 | **부하 측정용 서버 지표 `GET /__stats` (load-lab `docs/stats-contract.md` v1).** `server/stats.ts`(game-hub `server/src/load-stats.ts` 와 같은 코드 — 고칠 때 둘 다) + `server/main.ts`. `STATS=1`(로컬) 또는 `STATS_TOKEN`(`?token=` 일치 — 공개 배포에서 켤 유일한 방법)일 때만, 꺼져 있으면 동작 그대로. 본문 `conns`·`rooms`(사람 있는 방)·`cpu`·`memMb`·`loopP99Ms`, CORS 헤더 없음. 개발 서버(Vite)에는 붙이지 않음 | 사용자 요청 2026-11-24 — 스터디 「서버 트래픽 성능 테스트」, 봇은 별도 저장소 `C:\Projects\playground\load-lab`. 봇은 지연·메시지 수만 알아 서버 CPU 80% 에 닿는 인원을 재려면 서버 안의 숫자가 필요하다 |
+| 2026-12-03 | **game-hub 입장 계약 v4 반영 — `hub_token` 을 서버에서 검증해 로비 계정(`sub`)을 알아본다.** 흐름: 페이지가 뜨자마자 토큰을 주소창에서 지우고 `POST /auth/hub` 로 보낸다 → `server/hub-auth.ts` 가 `jose` 로 검증(`ES256` 만 · `iss` = 설정값 `HUB_ORIGIN` · `aud` = `whiteboard-3d` · `exp` · `jti` 필수, 시계 오차 30초 · `jti` 한 번만) → 이 서버의 입장권(무작위 문자열, 메모리, 12시간)을 돌려준다 → 웹소켓 `hello` 가 입장권을 내면 `Room` 이 그 참가자의 계정 ID 를 기억하고 본인에게만 `welcome.member` 로 알린다. 입장권은 탭의 `sessionStorage` 에 두고 **새로고침일 때만** 다시 쓴다. 실패는 전부 손님(오류 화면 없음). `HUB_ORIGIN` 이 없으면 연동 전체가 꺼진다(개발 서버는 기본 `http://localhost:5173`). 계정 ID 는 다른 참가자에게 보내지 않는다. 계정으로 하는 기능(꾸미기 저장 등)은 이번에 만들지 않음 | 사용자 결정 2026-12-03 — 나중에 꾸미기 같은 개인화를 넣을 것이라 계정 확인이 필요(같은 날 먼저 적었던 「쓰지 않는다」를 뒤집음). 토큰을 `hello` 에 바로 싣지 않은 것은 수명이 60초(+30초)라 이름 칸에서 머뭇거리면 만료되기 때문 — 뜨자마자 바꿔 두면 계약 MUST 6(입장 확인에 한 번만, 이후 로그인 상태는 게임 방식으로)과도 맞는다. 새로고침에만 입장권을 다시 쓰는 것은 로비에서 로그아웃하고 손님으로 다시 들어온 사람이 옛 계정으로 들어가지 않게. 검증을 손으로 짜지 않고 `jose`(의존성 하나, 계약 문서의 예와 같은 호출)를 쓴 것은 JWT 검증은 틀리기 쉬운 곳이라서 — 공개키 캐시·모르는 `kid` 재요청 간격도 라이브러리가 한다. `jti` 한 번 쓰기(계약 SHOULD)는 Caddy 접속 로그에 첫 요청 주소가 남는 것을 이 저장소에서 막을 수 없어서 넣었다. CLAUDE.md 불변식 3(서버는 중계만)에 로그인 한 가지를 더함 |
 
 ## 작업 큐 (ralph 루프용)
 
@@ -43,6 +45,8 @@
 ## 후보 일감 (사용자 승인 후 작업 큐로 이동)
 
 - 깨진 퍼센트 인코딩 주소(`/%E0`) 요청 하나로 서버가 죽는다 — `server/main.ts` 의 `decodeURIComponent` 가 try 밖이고 `createReadStream(...).pipe` 에 오류 처리가 없다. systemd 가 다시 살리지만 모든 방의 낙서가 날아간다. 공개 배포 중이라 우선 (game-hub `server/src/main.ts` 처럼 try/catch + `pipeline`). `startsWith(ROOT)` 도 `ROOT + sep` 이어야 `dist` 로 시작하는 옆 폴더를 막는다 (2026-11-08)
+- 작업 폴더의 드라이브 글자가 소문자(`c:\…` — VSCode 확장이 여는 셸)이면 vitest 가 네 파일 모두 `TypeError: Cannot read properties of undefined (reading 'config')` 로 실패한다(변경 없는 `main` 에서도 같음). 대문자 `C:\…` 로 `cd` 하면 통과 → `scripts/verify.sh` 가 시작할 때 실제 경로로 옮겨 가게 할지 검토 (2026-12-03)
+- 로그인 후속 일감: 입장권이 서버 메모리뿐이라 재시작하면 로그인이 풀린다(계정별 데이터를 저장하게 되면 같이 영속화) · 같은 계정 중복 접속 처리(game-hub 는 옛 접속을 끊음) · 입장권은 접속에 묶이지 않고 12시간 통한다 — 계정별 기능을 넣기 전에 수명·묶기 재검토(reviewer) · `POST /auth/hub` 요청 수 제한 없음(본문 8 kB 상한 · 입장권 1만 개 상한만) (2026-12-03)
 - 배포를 원자적으로 — `deploy-vm.sh` 는 체크아웃·`node_modules`·`dist` 를 그 자리에서 바꾼다(game-hub 와 같은 상태, 알고 받아들임) (2026-11-08)
 - 낙서 기록 영속화 — 지금은 서버 메모리뿐이라 서버를 재시작하면 사라진다. 방 기록이 상한(10만 토막)을 넘으면 오래된 것부터 버리고, 그 때문에 늦게 온 사람과 먼저 있던 사람의 그림이 달라질 수 있다 → 면별 이미지 스냅샷으로 압축하는 방식 검토
 - 접속 시 기록 전체를 JSON 한 번에 보낸다 (최대 수 MB) — 기록이 커지면 나눠 보내기
@@ -65,6 +69,11 @@
 - 미해결: <다음 세션으로 넘기는 것 · 확인하지 못한 것>
 - 다음 작업: <구체적으로>
 ```
+
+### 2026-12-03 — game-hub 입장 계약 v4 반영 (`hub_token` 로그인 연동)
+- 완료: `server/hub-auth.ts`(검증·입장권·`POST /auth/hub`) + `server/main.ts`·`vite.config.ts` 연결, `shared/protocol.ts`(`hello.ticket` · `welcome.member`), `server/room.ts`(계정 기억 · `accountOf`), `client/lobby-link.ts`(`token` · `stripHubToken`), `client/net.ts`(`hubLogin`), `client/main.ts`(주소창 지우기 → 입장권 받기 → 접속, 상태 줄에 「로그인됨」). 의존성 `jose` 추가. 테스트 37 → 51개(`test/hub-auth.test.ts`: 맞는 토큰 · 글자 바뀜 · 다른 키 · 다른 `aud`/`iss` · 만료 · `exp`/`sub` 없음 · `none`/`HS256` · `jti` 재사용 · 입장권 만료 · 실제 HTTP/ws). `bash scripts/verify.sh` 6단계 PASS. reviewer(다른 모델) APPROVE — MINOR 중 `jti` 필수화 · 인코딩된 `hub%5Ftoken` 도 지우기 · 불변식 문구를 반영. 배포 진입점(`node server/main.ts`)을 가짜 로비(로컬 JWKS 서버)에 붙여 원격 공개키 경로까지 확인: 맞는 토큰 200 · 틀린 `aud`/`iss`/엉터리 401 · 입장권 낸 ws 만 `member` · `HUB_ORIGIN` 없으면 404. CLAUDE.md 불변식 3·4, `docs/deploy.md` 「로비 로그인 켜기」
+- 미해결: **진짜 로비와는 한 번도 붙여 보지 못함** — 로컬 로비(5173)에 Google 로그인을 켜고 문으로 들어와 「로그인됨」이 뜨는지, 주소창에서 `hub_token` 이 사라지는지, 새로고침 뒤에도 로그인이 유지되는지는 사람 확인 필요(검증은 `jose` 로 만든 토큰과 계약 문서의 클레임 표 기준). 배포 VM 에 `HUB_ORIGIN` 미설정 — 켜기 전까지 배포는 모두 손님. 입장권은 서버 메모리라 재시작(= 배포)하면 로그인한 사람도 다음 접속부터 손님(로비 문으로 다시 들어오면 회복). 같은 계정의 중복 접속은 막지 않음. 아직 push 안 함(push 하면 배포 — 낙서 초기화)
+- 다음 작업: 사용자가 로컬 로비로 로그인 왕복 확인 → VM 에 `HUB_ORIGIN` → 계정으로 할 개인화 기능 정하기. 그와 별개로 서버가 죽는 주소 고치기(후보 일감 맨 위)
 
 ### 2026-11-24 — 부하 측정용 서버 지표 (`chore/load-stats`)
 - 완료: `server/stats.ts` + `main.ts` 연결 + `test/stats.test.ts`(켜기·토큰 2개). 로컬 18787 에 `STATS_TOKEN` 으로 띄워 토큰 없으면 403, 맞으면 JSON 확인. load-lab 봇 20명 붙여 지연·서버 CPU 가 나옴(봇이 보낸 시각을 yaw 에 실어 움직임마다 지연을 잰다 — 봇 아바타는 돈다). verify PASS

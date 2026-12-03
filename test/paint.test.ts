@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseLobbyLink } from '../client/lobby-link.ts';
+import { parseLobbyLink, stripHubToken } from '../client/lobby-link.ts';
 import { continuesStroke, hexColor, movedEnough, roundUv, uvToPx } from '../client/paint-math.ts';
 import { facePixels, faceSizes } from '../shared/world.ts';
 
@@ -46,10 +46,30 @@ describe('낙서면 크기', () => {
   });
 });
 
-describe('로비 입장 쿼리 (game-hub 계약 v3)', () => {
+describe('로비 입장 쿼리 (game-hub 계약 v4)', () => {
+  it('hub_token 은 꺼내기만 한다 — 엉터리여도 나머지는 그대로 읽히고, 없거나 터무니없이 길면 null', () => {
+    const l = parseLobbyLink('?hub_return=http%3A%2F%2Fh%2F&hub_name=a&hub_room=abc234&hub_token=abc');
+    expect(l).toEqual({ returnUrl: 'http://h/', name: 'a', room: 'abc234', token: 'abc' });
+    expect(parseLobbyLink('?hub_token=').token).toBeNull();
+    expect(parseLobbyLink(`?hub_token=${'x'.repeat(5000)}`).token).toBeNull();
+  });
+
+  it('hub_token 만 주소에서 빼고 나머지는 글자 그대로 둔다', () => {
+    expect(stripHubToken('?hub_return=http%3A%2F%2Fh%2F%3Fa%3D%7E&hub_token=x.y.z&room=r1'))
+      .toBe('?hub_return=http%3A%2F%2Fh%2F%3Fa%3D%7E&room=r1');
+    expect(stripHubToken('?hub_token=x.y.z')).toBe('');
+    expect(stripHubToken('?hub_token')).toBe('');
+    expect(stripHubToken('?room=r1&hub%5Ftoken=x.y.z')).toBe('?room=r1');
+  });
+
+  it('hub_token 이 없으면 주소를 건드리지 않는다 (비슷한 이름·값 안의 글자 포함)', () => {
+    expect(stripHubToken('')).toBeNull();
+    expect(stripHubToken('?room=r1&hub_tokens=1&hub_return=http%3A%2F%2Fh%2F%3Fhub_token%3Dq')).toBeNull();
+  });
+
   it('hub_name · hub_room 을 읽고, 자체 name · room 보다 먼저 쓴다', () => {
     const l = parseLobbyLink('?room=r1&name=x&hub_return=http%3A%2F%2Fh%2F&hub_name=%20%EC%98%81%ED%9D%AC%20&hub_room=abc234');
-    expect(l).toEqual({ returnUrl: 'http://h/', name: '영희', room: 'abc234' });
+    expect(l).toEqual({ returnUrl: 'http://h/', name: '영희', room: 'abc234', token: null });
   });
 
   it('hub_name 은 글자 그대로 — 태그를 해석하지 않는다', () => {
@@ -64,7 +84,7 @@ describe('로비 입장 쿼리 (game-hub 계약 v3)', () => {
 
   it('hub_return · name · room 을 읽는다', () => {
     const l = parseLobbyLink('?hub_return=http%3A%2F%2Flocalhost%3A5173%2F&name=%EC%B2%A0%EC%88%98&room=r1');
-    expect(l).toEqual({ returnUrl: 'http://localhost:5173/', name: '철수', room: 'r1' });
+    expect(l).toEqual({ returnUrl: 'http://localhost:5173/', name: '철수', room: 'r1', token: null });
   });
 
   it('복귀 URL 은 불투명 — 정규화·수정 없이 그대로 돌려준다', () => {

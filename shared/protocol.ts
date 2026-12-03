@@ -29,12 +29,13 @@ export interface PlayerInfo {
 }
 
 export type ClientMsg =
-  | { t: 'hello'; name: string }
+  | { t: 'hello'; name: string; ticket?: string } // ticket = POST /auth/hub 로 받은 입장권 (로그인한 사람만)
   | { t: 'state'; st: PlayerState }
   | { t: 'paint'; segs: Seg[] };
 
 export type ServerMsg =
-  | { t: 'welcome'; id: string; players: PlayerInfo[]; history: Seg[] } // players 에 본인 포함
+  // players 에 본인 포함. member = 서버가 로비 계정을 확인했다 (손님이면 false)
+  | { t: 'welcome'; id: string; member: boolean; players: PlayerInfo[]; history: Seg[] }
   | { t: 'join'; player: PlayerInfo }
   | { t: 'leave'; id: string }
   | { t: 'state'; id: string; st: PlayerState }
@@ -42,6 +43,8 @@ export type ServerMsg =
 
 export const LIMITS = {
   name: 16,
+  ticket: 128,
+  account: 64,
   surfaceId: 64,
   segsPerMsg: 256,
   minWidth: 0.005,
@@ -96,8 +99,13 @@ export function parseClientMsg(raw: string): ClientMsg | null {
   if (typeof v !== 'object' || v === null) return null;
   const o = v as Record<string, unknown>;
   switch (o.t) {
-    case 'hello':
-      return typeof o.name === 'string' ? { t: 'hello', name: cleanName(o.name) } : null;
+    case 'hello': {
+      if (typeof o.name !== 'string') return null;
+      const hello: ClientMsg = { t: 'hello', name: cleanName(o.name) };
+      // 이상한 입장권은 메시지를 버리지 않고 입장권만 버린다 — 손님으로 들어온다
+      if (typeof o.ticket === 'string' && o.ticket.length > 0 && o.ticket.length <= LIMITS.ticket) hello.ticket = o.ticket;
+      return hello;
+    }
     case 'state': {
       const st = parseState(o.st);
       return st ? { t: 'state', st } : null;

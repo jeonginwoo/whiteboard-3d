@@ -2,16 +2,21 @@
 // 포트 5174: game-hub 로비(5173)와 동시에 띄울 수 있게.
 import { defineConfig, type Plugin } from 'vite';
 import type { Server } from 'node:http';
+import { answerHubLogin, hubAuthFromEnv, LOGIN_PATH } from './server/hub-auth.ts';
 import { attachWhiteboard } from './server/ws.ts';
 
 function whiteboardServer(): Plugin {
+  // 로그인 연동: 개발 중에는 game-hub 로비 개발 서버(5173)가 기본. 로비가 안 떠 있으면 토큰 검증이 실패해 손님
+  const auth = hubAuthFromEnv({ HUB_ORIGIN: 'http://localhost:5173', ...process.env });
   return {
     name: 'whiteboard-ws',
     configureServer(server) {
-      if (server.httpServer) attachWhiteboard(server.httpServer as Server);
+      server.middlewares.use(LOGIN_PATH, (req, res) => answerHubLogin(auth, req, res));
+      if (server.httpServer) attachWhiteboard(server.httpServer as Server, undefined, auth);
     },
     configurePreviewServer(server) {
-      attachWhiteboard(server.httpServer as Server);
+      server.middlewares.use(LOGIN_PATH, (req, res) => answerHubLogin(auth, req, res));
+      attachWhiteboard(server.httpServer as Server, undefined, auth);
     },
   };
 }

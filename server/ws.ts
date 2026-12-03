@@ -3,6 +3,7 @@
 import type { Server } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { parseClientMsg, type ServerMsg } from '../shared/protocol.ts';
+import type { HubAuth } from './hub-auth.ts';
 import { Room } from './room.ts';
 
 const HEARTBEAT_MS = 30_000;
@@ -13,7 +14,12 @@ export function roomName(url: string | undefined): string {
   return /^[\w-]{1,32}$/.test(q) ? q : 'main';
 }
 
-export function attachWhiteboard(server: Server, rooms = new Map<string, Room>()): WebSocketServer {
+/** auth = game-hub 로그인 연동 (없으면 모두 손님) */
+export function attachWhiteboard(
+  server: Server,
+  rooms = new Map<string, Room>(),
+  auth: HubAuth | null = null,
+): WebSocketServer {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024 });
 
   server.on('upgrade', (req, socket, head) => {
@@ -43,7 +49,7 @@ export function attachWhiteboard(server: Server, rooms = new Map<string, Room>()
       const msg = parseClientMsg(data.toString());
       if (!msg) return;
       if (id === null) {
-        if (msg.t === 'hello') id = room.join(peer, msg.name);
+        if (msg.t === 'hello') id = room.join(peer, msg.name, (msg.ticket && auth?.account(msg.ticket)) || null);
         return;
       }
       room.handle(id, msg);

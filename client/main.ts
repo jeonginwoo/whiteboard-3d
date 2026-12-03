@@ -5,15 +5,45 @@ import { PLAYER, REACH, stepBody, type Body } from '../shared/physics.ts';
 import type { PlayerState, Seg, ServerMsg } from '../shared/protocol.ts';
 import { buildWorld, solidBox, SPAWN } from '../shared/world.ts';
 import { Avatar } from './avatar.ts';
-import { parseLobbyLink } from './lobby-link.ts';
-import { Net } from './net.ts';
+import { parseLobbyLink, stripHubToken } from './lobby-link.ts';
+import { hubLogin, Net } from './net.ts';
 import { BRUSH_SIZES, continuesStroke, hexColor, movedEnough, PALETTE, roundUv, type Uv } from './paint-math.ts';
 import { paintableMesh, SurfaceRegistry, surfaceIdOf } from './surfaces.ts';
 
 const MOUSE_SENS = 0.0022;
 const THIRD_PERSON_DIST = 3.2;
 
+// hub_token(계약 v4)은 읽자마자 주소창에서 지운다 — 다른 일보다 먼저
 const link = parseLobbyLink(location.search);
+const cleanSearch = stripHubToken(location.search);
+if (cleanSearch !== null) history.replaceState(null, '', location.pathname + cleanSearch + location.hash);
+
+// 로그인: 토큰은 60초면 만료되므로 이름 칸에서 머무는 동안이 아니라 지금 서버의 입장권으로 바꿔 둔다.
+// 입장권은 이 탭에만 두고(sessionStorage) 새로고침일 때만 다시 쓴다 — 로비에서 로그아웃하고
+// 손님으로 다시 들어온 사람이 옛 계정으로 들어가지 않게.
+const TICKET_KEY = 'wb3d.ticket';
+const ticketReady: Promise<string | null> = (async () => {
+  const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+  const saved = nav?.type === 'reload' ? sessionGet(TICKET_KEY) : null;
+  const ticket = link.token ? await hubLogin(link.token) : saved;
+  sessionSet(TICKET_KEY, ticket);
+  return ticket;
+})();
+function sessionGet(k: string): string | null {
+  try {
+    return sessionStorage.getItem(k);
+  } catch {
+    return null;
+  }
+}
+function sessionSet(k: string, v: string | null): void {
+  try {
+    if (v === null) sessionStorage.removeItem(k);
+    else sessionStorage.setItem(k, v);
+  } catch {
+    // 저장 못 하면 새로고침 뒤 손님이 될 뿐이다
+  }
+}
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 // --- 씬 -----------------------------------------------------------------------
@@ -133,11 +163,12 @@ if (link.returnUrl) {
 }
 
 startBtn.addEventListener('click', () => {
-  if (!net) {
+  if (!started) {
+    started = true;
     const name = nameInput.value.trim() || `손님${Math.floor(Math.random() * 1000)}`;
     safeSet('wb3d.name', name);
     nameInput.disabled = true;
-    connect(name);
+    void connect(name);
   }
   void canvas.requestPointerLock();
 });
@@ -171,9 +202,13 @@ function safeSet(k: string, v: string): void {
 
 // --- 네트워크 -----------------------------------------------------------------
 
-function connect(name: string) {
+let started = false;
+
+async function connect(name: string) {
   connection = '접속 중…';
-  net = new Net(link.room, name, onServer, () => {
+  // 보통은 이미 끝나 있다 (페이지가 뜰 때 시작, 길어도 5초에서 끊고 손님으로)
+  const ticket = await ticketReady;
+  net = new Net(link.room, name, ticket, onServer, () => {
     connection = '서버 연결 끊김 — 새로고침하면 다시 접속';
     for (const a of [...avatars.values()]) {
       if (a.id === myId) continue;
@@ -187,7 +222,7 @@ function onServer(m: ServerMsg) {
   switch (m.t) {
     case 'welcome':
       myId = m.id;
-      connection = `방: ${link.room}`;
+      connection = m.member ? `방: ${link.room} · 로그인됨` : `방: ${link.room}`;
       for (const p of m.players) addAvatar(new Avatar(p, registry));
       for (const s of m.history) registry.apply(s);
       break;
